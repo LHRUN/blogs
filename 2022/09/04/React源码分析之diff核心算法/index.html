@@ -1,0 +1,620 @@
+<!DOCTYPE html>
+<html lang=en>
+<head>
+    <!-- so meta -->
+    <meta charset="utf-8">
+    <meta http-equiv="X-UA-Compatible" content="IE=edge">
+    <meta name="HandheldFriendly" content="True">
+    <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=5" />
+    <meta name="description" content="React的diff核心算法，在beginWork阶段的reconcileChildFibers中进行处理，我在本篇分单节点和多节点两种情况进行分析">
+<meta property="og:type" content="article">
+<meta property="og:title" content="React源码分析之diff核心算法">
+<meta property="og:url" content="https://songlh.top/blogs/2022/09/04/React%E6%BA%90%E7%A0%81%E5%88%86%E6%9E%90%E4%B9%8Bdiff%E6%A0%B8%E5%BF%83%E7%AE%97%E6%B3%95/index.html">
+<meta property="og:site_name" content="Leo&#39;blog">
+<meta property="og:description" content="React的diff核心算法，在beginWork阶段的reconcileChildFibers中进行处理，我在本篇分单节点和多节点两种情况进行分析">
+<meta property="og:locale" content="en_US">
+<meta property="article:published_time" content="2022-09-04T09:46:08.000Z">
+<meta property="article:modified_time" content="2024-03-30T15:56:18.543Z">
+<meta property="article:author" content="leo">
+<meta property="article:tag" content="React">
+<meta name="twitter:card" content="summary">
+    
+    
+      
+        
+          <link rel="shortcut icon" href="/blogs/images/IMG_1444.JPG">
+        
+      
+      
+        
+          <link rel="icon" type="image/png" href="/blogs/images/IMG_1444.JPG" sizes="192x192">
+        
+      
+      
+        
+          <link rel="apple-touch-icon" sizes="180x180" href="/blogs/images/IMG_1444.JPG">
+        
+      
+    
+    <!-- title -->
+    <title>React源码分析之diff核心算法</title>
+    <!-- async scripts -->
+    <!-- Google Analytics -->
+
+
+    <!-- Umami Analytics -->
+
+
+    <!-- styles -->
+    
+<link rel="stylesheet" href="/blogs/css/style.css">
+
+    <!-- persian styles -->
+    
+    <!-- rss -->
+    
+    
+	<!-- mathjax -->
+	
+
+  <script type="text/javascript">
+    (function(c,l,a,r,i,t,y){
+        c[a]=c[a]||function(){(c[a].q=c[a].q||[]).push(arguments)};
+        t=l.createElement(r);t.async=1;t.src="https://www.clarity.ms/tag/"+i;
+        y=l.getElementsByTagName(r)[0];y.parentNode.insertBefore(t,y);
+    })(window, document, "clarity", "script", "jy4barl9vt");
+  </script>
+<meta name="generator" content="Hexo 6.2.0"></head>
+
+<body class="max-width mx-auto px3 ltr">
+    
+      <div id="header-post">
+  <a id="menu-icon" href="#" aria-label="Menu"><i class="fa-solid fa-bars fa-lg"></i></a>
+  <a id="menu-icon-tablet" href="#" aria-label="Menu"><i class="fa-solid fa-bars fa-lg"></i></a>
+  <a id="top-icon-tablet" href="#" aria-label="Top" onclick="$('html, body').animate({ scrollTop: 0 }, 'fast');" style="display:none;"><i class="fa-solid fa-chevron-up fa-lg"></i></a>
+  <span id="menu">
+    <span id="nav">
+      <ul>
+        <!--
+       --><li><a href="/blogs/">Home</a></li><!--
+     --><!--
+       --><li><a href="/blogs/archives/">Writing</a></li><!--
+     --><!--
+       --><li><a href="/blogs/about/">About</a></li><!--
+     --><!--
+       --><li><a href="/blogs/search/">Search</a></li><!--
+     -->
+      </ul>
+    </span>
+    <br/>
+    <span id="actions">
+      <ul>
+        
+        <li><a class="icon" aria-label="Previous post" href="/blogs/2022/09/06/Hexo%E6%90%AD%E5%BB%BA%E5%9F%BA%E6%93%8D%E9%85%8D%E7%BD%AE/"><i class="fa-solid fa-chevron-left" aria-hidden="true" onmouseover="$('#i-prev').toggle();" onmouseout="$('#i-prev').toggle();"></i></a></li>
+        
+        
+        <li><a class="icon" aria-label="Next post" href="/blogs/2022/09/03/%E5%BE%AE%E4%BF%A1%E5%B0%8F%E7%A8%8B%E5%BA%8F%E5%9B%BE%E7%89%87%E6%8B%96%E6%8B%BD%E6%8E%92%E5%BA%8F%E7%BB%84%E4%BB%B6/"><i class="fa-solid fa-chevron-right" aria-hidden="true" onmouseover="$('#i-next').toggle();" onmouseout="$('#i-next').toggle();"></i></a></li>
+        
+        <li><a class="icon" aria-label="Back to top" href="#" onclick="$('html, body').animate({ scrollTop: 0 }, 'fast');"><i class="fa-solid fa-chevron-up" aria-hidden="true" onmouseover="$('#i-top').toggle();" onmouseout="$('#i-top').toggle();"></i></a></li>
+      </ul>
+      <span id="i-prev" class="info" style="display:none;">Previous post</span>
+      <span id="i-next" class="info" style="display:none;">Next post</span>
+      <span id="i-top" class="info" style="display:none;">Back to top</span>
+      <span id="i-share" class="info" style="display:none;">Share post</span>
+    </span>
+    <br/>
+    <div id="share" style="display: none">
+      <ul>
+  <li><a class="icon" target="_blank" rel="noopener" href="http://www.facebook.com/sharer.php?u=https://songlh.top/blogs/2022/09/04/React%E6%BA%90%E7%A0%81%E5%88%86%E6%9E%90%E4%B9%8Bdiff%E6%A0%B8%E5%BF%83%E7%AE%97%E6%B3%95/"><i class="fab fa-facebook " aria-hidden="true"></i></a></li>
+  <li><a class="icon" target="_blank" rel="noopener" href="https://twitter.com/share?url=https://songlh.top/blogs/2022/09/04/React%E6%BA%90%E7%A0%81%E5%88%86%E6%9E%90%E4%B9%8Bdiff%E6%A0%B8%E5%BF%83%E7%AE%97%E6%B3%95/&text=React源码分析之diff核心算法"><i class="fab fa-twitter " aria-hidden="true"></i></a></li>
+  <li><a class="icon" target="_blank" rel="noopener" href="http://www.linkedin.com/shareArticle?url=https://songlh.top/blogs/2022/09/04/React%E6%BA%90%E7%A0%81%E5%88%86%E6%9E%90%E4%B9%8Bdiff%E6%A0%B8%E5%BF%83%E7%AE%97%E6%B3%95/&title=React源码分析之diff核心算法"><i class="fab fa-linkedin " aria-hidden="true"></i></a></li>
+  <li><a class="icon" target="_blank" rel="noopener" href="https://pinterest.com/pin/create/bookmarklet/?url=https://songlh.top/blogs/2022/09/04/React%E6%BA%90%E7%A0%81%E5%88%86%E6%9E%90%E4%B9%8Bdiff%E6%A0%B8%E5%BF%83%E7%AE%97%E6%B3%95/&is_video=false&description=React源码分析之diff核心算法"><i class="fab fa-pinterest " aria-hidden="true"></i></a></li>
+  <li><a class="icon" href="mailto:?subject=React源码分析之diff核心算法&body=Check out this article: https://songlh.top/blogs/2022/09/04/React%E6%BA%90%E7%A0%81%E5%88%86%E6%9E%90%E4%B9%8Bdiff%E6%A0%B8%E5%BF%83%E7%AE%97%E6%B3%95/"><i class="fa-solid fa-envelope " aria-hidden="true"></i></a></li>
+  <li><a class="icon" target="_blank" rel="noopener" href="https://getpocket.com/save?url=https://songlh.top/blogs/2022/09/04/React%E6%BA%90%E7%A0%81%E5%88%86%E6%9E%90%E4%B9%8Bdiff%E6%A0%B8%E5%BF%83%E7%AE%97%E6%B3%95/&title=React源码分析之diff核心算法"><i class="fab fa-get-pocket " aria-hidden="true"></i></a></li>
+  <li><a class="icon" target="_blank" rel="noopener" href="http://reddit.com/submit?url=https://songlh.top/blogs/2022/09/04/React%E6%BA%90%E7%A0%81%E5%88%86%E6%9E%90%E4%B9%8Bdiff%E6%A0%B8%E5%BF%83%E7%AE%97%E6%B3%95/&title=React源码分析之diff核心算法"><i class="fab fa-reddit " aria-hidden="true"></i></a></li>
+  <li><a class="icon" target="_blank" rel="noopener" href="http://www.stumbleupon.com/submit?url=https://songlh.top/blogs/2022/09/04/React%E6%BA%90%E7%A0%81%E5%88%86%E6%9E%90%E4%B9%8Bdiff%E6%A0%B8%E5%BF%83%E7%AE%97%E6%B3%95/&title=React源码分析之diff核心算法"><i class="fab fa-stumbleupon " aria-hidden="true"></i></a></li>
+  <li><a class="icon" target="_blank" rel="noopener" href="http://digg.com/submit?url=https://songlh.top/blogs/2022/09/04/React%E6%BA%90%E7%A0%81%E5%88%86%E6%9E%90%E4%B9%8Bdiff%E6%A0%B8%E5%BF%83%E7%AE%97%E6%B3%95/&title=React源码分析之diff核心算法"><i class="fab fa-digg " aria-hidden="true"></i></a></li>
+  <li><a class="icon" target="_blank" rel="noopener" href="http://www.tumblr.com/share/link?url=https://songlh.top/blogs/2022/09/04/React%E6%BA%90%E7%A0%81%E5%88%86%E6%9E%90%E4%B9%8Bdiff%E6%A0%B8%E5%BF%83%E7%AE%97%E6%B3%95/&name=React源码分析之diff核心算法&description=React的diff核心算法，在beginWork阶段的reconcileChildFibers中进行处理，我在本篇分单节点和多节点两种情况进行分析"><i class="fab fa-tumblr " aria-hidden="true"></i></a></li>
+  <li><a class="icon" target="_blank" rel="noopener" href="https://news.ycombinator.com/submitlink?u=https://songlh.top/blogs/2022/09/04/React%E6%BA%90%E7%A0%81%E5%88%86%E6%9E%90%E4%B9%8Bdiff%E6%A0%B8%E5%BF%83%E7%AE%97%E6%B3%95/&t=React源码分析之diff核心算法"><i class="fab fa-hacker-news " aria-hidden="true"></i></a></li>
+</ul>
+
+    </div>
+    
+    
+      <div id="toc">
+        <ol class="toc"><li class="toc-item toc-level-2"><a class="toc-link" href="#%E5%89%8D%E8%A8%80"><span class="toc-number">1.</span> <span class="toc-text">前言</span></a></li><li class="toc-item toc-level-2"><a class="toc-link" href="#reconcileSingleElement"><span class="toc-number">2.</span> <span class="toc-text">reconcileSingleElement</span></a></li><li class="toc-item toc-level-2"><a class="toc-link" href="#reconcileChildrenArray"><span class="toc-number">3.</span> <span class="toc-text">reconcileChildrenArray</span></a></li><li class="toc-item toc-level-2"><a class="toc-link" href="#%E6%80%BB%E7%BB%93"><span class="toc-number">4.</span> <span class="toc-text">总结</span></a></li></ol>
+      </div>
+    
+  </span>
+</div>
+
+    
+    <div class="content index py4 ">
+        
+        <article class="post h-entry" itemscope itemtype="http://schema.org/BlogPosting">
+  <header>
+    
+    <h1 class="posttitle p-name" itemprop="name headline">
+        React源码分析之diff核心算法
+    </h1>
+
+
+
+    <div class="meta">
+      <span class="author p-author h-card" itemprop="author" itemscope itemtype="http://schema.org/Person">
+        <span class="p-name" itemprop="name">leo</span>
+      </span>
+      
+    <div class="postdate">
+      
+        <time datetime="2022-09-04T09:46:08.000Z" class="dt-published" itemprop="datePublished">2022-09-04</time>
+        
+      
+    </div>
+
+
+      
+
+      
+    <div class="article-tag">
+        <i class="fa-solid fa-tag"></i>
+        <a class="p-category" href="/blogs/tags/React/" rel="tag">React</a>
+    </div>
+
+
+    </div>
+  </header>
+  
+
+  <div class="content e-content" itemprop="articleBody">
+    <h2 id="前言"><a href="#前言" class="headerlink" title="前言"></a>前言</h2><ul>
+<li>React的diff算法是在render的beginWork阶段中进行处理</li>
+<li><code>beginWork</code>是在向下深度遍历fiber树时会对途径的每个节点进行状态处理和进行diff对比</li>
+<li>首先diff的入口是在<code>reconcileChildFibers</code>中，然后会根据type来判断使用哪种diff函数进行处理<pre><code class="highlight js"><span class="keyword">function</span> <span class="title function_">reconcileChildFibers</span>(<span class="params"></span>
+<span class="params">  returnFiber: Fiber,</span>
+<span class="params">  currentFirstChild: Fiber | <span class="literal">null</span>,</span>
+<span class="params">  newChild: any,</span>
+<span class="params">  lanes: Lanes,</span>
+<span class="params"></span>): <span class="title class_">Fiber</span> | <span class="literal">null</span> &#123;
+  <span class="keyword">if</span> (<span class="keyword">typeof</span> newChild === <span class="string">&#x27;object&#x27;</span> &amp;&amp; newChild !== <span class="literal">null</span>) &#123;
+    <span class="keyword">switch</span> (newChild.<span class="property">$$typeof</span>) &#123;
+      <span class="keyword">case</span> <span class="attr">REACT_ELEMENT_TYPE</span>:
+        <span class="keyword">return</span> <span class="title function_">placeSingleChild</span>(
+          <span class="title function_">reconcileSingleElement</span>(
+            returnFiber,
+            currentFirstChild,
+            newChild,
+            lanes,
+          ),
+        );··
+      <span class="keyword">case</span> <span class="attr">REACT_PORTAL_TYPE</span>:
+        <span class="comment">// ...</span>
+      <span class="keyword">case</span> <span class="attr">REACT_LAZY_TYPE</span>:
+        <span class="comment">//...</span>
+    &#125;
+
+    <span class="keyword">if</span> (<span class="title function_">isArray</span>(newChild)) &#123;
+      <span class="keyword">return</span> <span class="title function_">reconcileChildrenArray</span>(
+        returnFiber,
+        currentFirstChild,
+        newChild,
+        lanes,
+      );
+    &#125;
+
+    <span class="keyword">if</span> (<span class="title function_">getIteratorFn</span>(newChild)) &#123;
+      <span class="comment">//...</span>
+    &#125;
+  &#125;
+  <span class="comment">// ...</span>
+&#125;</code></pre></li>
+<li>我在本篇会针对两种较常用的diff函数进行分析<ul>
+<li><code>reconcileSingleElement</code></li>
+<li><code>reconcileChildrenArray</code></li>
+</ul>
+</li>
+</ul>
+<h2 id="reconcileSingleElement"><a href="#reconcileSingleElement" class="headerlink" title="reconcileSingleElement"></a>reconcileSingleElement</h2><ul>
+<li>reconcileSingleElement是针对新newChild是单节点，而oldChild单节点或者是多节点就无法确定了，所以在此diff算法中就会对旧节点进行遍历，然后删除不匹配的oldFiber<pre><code class="highlight ts"><span class="keyword">function</span> <span class="title function_">reconcileSingleElement</span>(<span class="params"></span>
+<span class="params">  returnFiber: Fiber,</span>
+<span class="params">  currentFirstChild: Fiber | <span class="literal">null</span>,</span>
+<span class="params">  element: ReactElement</span>
+<span class="params">  lanes: Lanes,</span>
+<span class="params"></span>): <span class="title class_">Fiber</span> &#123;
+  <span class="keyword">const</span> key = element.<span class="property">key</span>;
+  <span class="keyword">let</span> child = currentFirstChild;
+  <span class="comment">/**</span>
+<span class="comment">    * 遍历旧节点，找到与newChild相同key的节点，不匹配的删除</span>
+<span class="comment">    * 针对匹配的oldFiber, 用newChild中新节点的props来生成新的fiber节点</span>
+<span class="comment">    */</span>
+  <span class="keyword">while</span> (child !== <span class="literal">null</span>) &#123;
+    <span class="keyword">if</span> (child.<span class="property">key</span> === key) &#123;
+      <span class="keyword">const</span> elementType = element.<span class="property">type</span>;
+      <span class="comment">/**</span>
+<span class="comment">        * 通过useFiber创建一个新的Fiber</span>
+<span class="comment">        * 如果element是一个Fragment，则以element.props.children建立Fiber</span>
+<span class="comment">        * 将returnFiber赋给新的fiber的return字段，然后返回这个新的fiber</span>
+<span class="comment">        */</span>·
+      <span class="keyword">if</span> (elementType === <span class="variable constant_">REACT_FRAGMENT_TYPE</span>) &#123;
+        <span class="keyword">if</span> (child.<span class="property">tag</span> === <span class="title class_">Fragment</span>) &#123;
+          <span class="title function_">deleteRemainingChildren</span>(returnFiber, child.<span class="property">sibling</span>);
+          <span class="keyword">const</span> existing = <span class="title function_">useFiber</span>(child, element.<span class="property">props</span>.<span class="property">children</span>);
+          existing.<span class="property">return</span> = returnFiber;
+          <span class="keyword">if</span> (__DEV__) &#123;
+            existing.<span class="property">_debugSource</span> = element.<span class="property">_source</span>;
+            existing.<span class="property">_debugOwner</span> = element.<span class="property">_owner</span>;
+          &#125;
+          <span class="keyword">return</span> existing;
+        &#125;
+      &#125; <span class="keyword">else</span> &#123;
+        <span class="keyword">if</span> (
+          child.<span class="property">elementType</span> === elementType ||
+          (__DEV__
+            ? <span class="title function_">isCompatibleFamilyForHotReloading</span>(child, element)
+            : <span class="literal">false</span>) ||
+          (<span class="keyword">typeof</span> elementType === <span class="string">&#x27;object&#x27;</span> &amp;&amp;
+            elementType !== <span class="literal">null</span> &amp;&amp;
+            elementType.<span class="property">$$typeof</span> === <span class="variable constant_">REACT_LAZY_TYPE</span> &amp;&amp;
+            <span class="title function_">resolveLazy</span>(elementType) === child.<span class="property">type</span>)
+        ) &#123;
+          <span class="title function_">deleteRemainingChildren</span>(returnFiber, child.<span class="property">sibling</span>);
+          <span class="keyword">const</span> existing = <span class="title function_">useFiber</span>(child, element.<span class="property">props</span>);
+          existing.<span class="property">ref</span> = <span class="title function_">coerceRef</span>(returnFiber, child, element);
+          existing.<span class="property">return</span> = returnFiber;
+          <span class="keyword">if</span> (__DEV__) &#123;
+            existing.<span class="property">_debugSource</span> = element.<span class="property">_source</span>;
+            existing.<span class="property">_debugOwner</span> = element.<span class="property">_owner</span>;
+          &#125;
+          <span class="keyword">return</span> existing;
+        &#125;
+      &#125;
+      <span class="comment">// Didn&#x27;t match.</span>
+      <span class="title function_">deleteRemainingChildren</span>(returnFiber, child);
+      <span class="keyword">break</span>;
+    &#125; <span class="keyword">else</span> &#123;
+      <span class="comment">// key不相同就删除</span>
+      <span class="title function_">deleteChild</span>(returnFiber, child);
+    &#125;
+    child = child.<span class="property">sibling</span>;
+  &#125;
+
+  <span class="comment">// 如果没有命中一个key，则通过createFiberFormElement或CreateFiberFormFragment创建一个新的fiber，然后返回</span>
+  <span class="keyword">if</span> (element.<span class="property">type</span> === <span class="variable constant_">REACT_FRAGMENT_TYPE</span>) &#123;
+    <span class="keyword">const</span> created = <span class="title function_">createFiberFromFragment</span>(
+      element.<span class="property">props</span>.<span class="property">children</span>,
+      returnFiber.<span class="property">mode</span>,
+      lanes,
+      element.<span class="property">key</span>,
+    );
+    created.<span class="property">return</span> = returnFiber;
+    <span class="keyword">return</span> created;
+  &#125; <span class="keyword">else</span> &#123;
+    <span class="keyword">const</span> created = <span class="title function_">createFiberFromElement</span>(element, returnFiber.<span class="property">mode</span>, lanes);
+    created.<span class="property">ref</span> = <span class="title function_">coerceRef</span>(returnFiber, currentFirstChild, element);
+    created.<span class="property">return</span> = returnFiber;
+    <span class="keyword">return</span> created;
+  &#125;
+&#125;</code></pre></li>
+</ul>
+<h2 id="reconcileChildrenArray"><a href="#reconcileChildrenArray" class="headerlink" title="reconcileChildrenArray"></a>reconcileChildrenArray</h2><ul>
+<li><p>针对<code>newChild</code>是多节点的情况就需要调用<code>reconcileChildrenArray</code>进行diff操作</p>
+</li>
+<li><p>多节点会有四种可能性的变化：删除、新增、位移、更新</p>
+</li>
+<li><p><code>reconcileChildrenArray</code>针对这四种变化，首先会处理的是更新，当出现无法匹配的情况时，就会根据遍历的情况来判断是否处理删除或者新增，然后最后会根据情况处理位移</p>
+</li>
+<li><p>因为fiber是单向链表，所以<code>reconcileChildrenArray</code>的遍历不是双端遍历</p>
+</li>
+<li><p>首先第一轮遍历，是处理节点更新</p>
+<pre><code class="highlight ts"><span class="keyword">for</span> (; oldFiber !== <span class="literal">null</span> &amp;&amp; newIdx &lt; newChildren.<span class="property">length</span>; newIdx++) &#123;
+  <span class="comment">// newChildren遍历完了，oldFiber没有遍历完，中断遍历</span>
+  <span class="keyword">if</span> (oldFiber.<span class="property">index</span> &gt; newIdx) &#123;
+    nextOldFiber = oldFiber;
+    oldFiber = <span class="literal">null</span>;
+  &#125; <span class="keyword">else</span> &#123;
+    <span class="comment">// 记录oldFiber的下一个节点</span>
+    nextOldFiber = oldFiber.<span class="property">sibling</span>;
+  &#125;
+  <span class="comment">// 更新节点，如果节点没有匹配上，就会返回null</span>
+  <span class="keyword">const</span> newFiber = <span class="title function_">updateSlot</span>(
+    returnFiber,
+    oldFiber,
+    newChildren[newIdx],
+    lanes,
+  );
+  <span class="comment">// newFiber为null说明节点没有匹配上，中断遍历</span>
+  <span class="keyword">if</span> (newFiber === <span class="literal">null</span>) &#123;
+    <span class="comment">// oldFiber为null说明oldFiber也遍历完了</span>
+    <span class="keyword">if</span> (oldFiber === <span class="literal">null</span>) &#123;
+      oldFiber = nextOldFiber;
+    &#125;
+    <span class="keyword">break</span>;
+  &#125;
+
+  <span class="comment">/**</span>
+<span class="comment">   * shouldTrackSideEffects为true表示是更新过程</span>
+<span class="comment">   * mountChildFibers = ChildReconciler(false);</span>
+<span class="comment">   * reconcileChildFibers = ChildReconciler(true);</span>
+<span class="comment">   * ChildReconciler接收的就是shouldTrackSideEffects</span>
+<span class="comment">   */</span>
+  <span class="keyword">if</span> (shouldTrackSideEffects) &#123;
+    <span class="keyword">if</span> (oldFiber &amp;&amp; newFiber.<span class="property">alternate</span> === <span class="literal">null</span>) &#123;
+      <span class="comment">// 新节点没有现有节点，需要删除</span>
+      <span class="title function_">deleteChild</span>(returnFiber, oldFiber);
+    &#125;
+  &#125;
+  <span class="comment">// 记录固定节点的位置</span>
+  lastPlacedIndex = <span class="title function_">placeChild</span>(newFiber, lastPlacedIndex, newIdx);
+
+  <span class="comment">// 将新节点拼接成以sibling为指针的单向链表</span>
+  <span class="keyword">if</span> (previousNewFiber === <span class="literal">null</span>) &#123;
+    resultingFirstChild = newFiber;
+  &#125; <span class="keyword">else</span> &#123;
+    previousNewFiber.<span class="property">sibling</span> = newFiber;
+  &#125;
+  previousNewFiber = newFiber;
+  oldFiber = nextOldFiber;
+&#125;</code></pre>
+</li>
+<li><p>遍历完匹配的节点后，就判断新节点是否遍历完，如果遍历完，那么剩余的oldFiber都是要删除的</p>
+<pre><code class="highlight ts"><span class="keyword">if</span> (newIdx === newChildren.<span class="property">length</span>) &#123;
+  <span class="title function_">deleteRemainingChildren</span>(returnFiber, oldFiber);
+  <span class="keyword">if</span> (<span class="title function_">getIsHydrating</span>()) &#123;
+    <span class="keyword">const</span> numberOfForks = newIdx;
+    <span class="title function_">pushTreeFork</span>(returnFiber, numberOfForks);
+  &#125;
+  <span class="keyword">return</span> resultingFirstChild;
+&#125;</code></pre>
+</li>
+<li><p>如果新旧点没有遍历完，就判断旧fiber链是否遍历完，如果遍历完那么剩余的新节点全部作为新fiber插入</p>
+<pre><code class="highlight ts"><span class="keyword">if</span> (oldFiber === <span class="literal">null</span>) &#123;
+  <span class="keyword">for</span> (; newIdx &lt; newChildren.<span class="property">length</span>; newIdx++) &#123;
+    <span class="comment">// 创建新fiber节点</span>
+    <span class="keyword">const</span> newFiber = <span class="title function_">createChild</span>(returnFiber, newChildren[newIdx], lanes);
+    <span class="keyword">if</span> (newFiber === <span class="literal">null</span>) &#123;
+      <span class="keyword">continue</span>;
+    &#125;
+
+    <span class="comment">// 记录固定节点</span>
+    lastPlacedIndex = <span class="title function_">placeChild</span>(newFiber, lastPlacedIndex, newIdx);
+
+    <span class="comment">// 将新fiber拼接成以sibling为指针的单向链表</span>
+    <span class="keyword">if</span> (previousNewFiber === <span class="literal">null</span>) &#123;
+      resultingFirstChild = newFiber;
+    &#125; <span class="keyword">else</span> &#123;
+      previousNewFiber.<span class="property">sibling</span> = newFiber;
+    &#125;
+    previousNewFiber = newFiber;
+  &#125;
+  <span class="keyword">if</span> (<span class="title function_">getIsHydrating</span>()) &#123;
+    <span class="keyword">const</span> numberOfForks = newIdx;
+    <span class="title function_">pushTreeFork</span>(returnFiber, numberOfForks);
+  &#125;
+  <span class="keyword">return</span> resultingFirstChild;
+&#125;</code></pre>
+</li>
+<li><p>执行到这一步，说明新旧节点都没有遍历完，就说明存在有位移的未知序列</p>
+<pre><code class="highlight ts"><span class="comment">// 首先创建一个以oldFiber key为键，值为oldFiber的map</span>
+<span class="keyword">const</span> existingChildren = <span class="title function_">mapRemainingChildren</span>(returnFiber, oldFiber);
+
+<span class="keyword">for</span> (; newIdx &lt; newChildren.<span class="property">length</span>; newIdx++) &#123;
+  <span class="comment">// 然后根据map中的oldFiber创建新fiber</span>
+  <span class="keyword">const</span> newFiber = <span class="title function_">updateFromMap</span>(
+    existingChildren,
+    returnFiber,
+    newIdx,
+    newChildren[newIdx],
+    lanes,
+  );
+  <span class="keyword">if</span> (newFiber !== <span class="literal">null</span>) &#123;
+    <span class="keyword">if</span> (shouldTrackSideEffects) &#123;
+      <span class="keyword">if</span> (newFiber.<span class="property">alternate</span> !== <span class="literal">null</span>) &#123;
+        <span class="comment">// 如果newFiber.alternate不为null，说明是根据oldFiber创建的，那么就需要在map中删除oldFiber</span>
+        existingChildren.<span class="title function_">delete</span>(
+          newFiber.<span class="property">key</span> === <span class="literal">null</span> ? newIdx : newFiber.<span class="property">key</span>,
+        );
+      &#125;
+    &#125;
+
+    <span class="comment">// 根据lastPlacedIndex判断是否移动节点</span>
+    lastPlacedIndex = <span class="title function_">placeChild</span>(newFiber, lastPlacedIndex, newIdx);
+
+    <span class="comment">// 将新fiber拼接成以sibling为指针的单向链表</span>
+    <span class="keyword">if</span> (previousNewFiber === <span class="literal">null</span>) &#123;
+      resultingFirstChild = newFiber;
+    &#125; <span class="keyword">else</span> &#123;
+      previousNewFiber.<span class="property">sibling</span> = newFiber;
+    &#125;
+    previousNewFiber = newFiber;
+  &#125;
+&#125;
+
+<span class="keyword">if</span> (shouldTrackSideEffects) &#123;
+  <span class="comment">// 删除剩余的oldFiber</span>
+  existingChildren.<span class="title function_">forEach</span>(<span class="function"><span class="params">child</span> =&gt;</span> <span class="title function_">deleteChild</span>(returnFiber, child));
+&#125;</code></pre></li>
+<li><p>移动节点的核心是在<code>placeChild</code>这个函数中，如果当前正在遍历的节点的oldIndex是在<code>lastPlacedIndex</code>的右边，就说明它的位置没变化，因为旧节点中就处于右边，新节点中也处于右边。</p>
+<ul>
+<li>例如：old：A -&gt; B -&gt; C -&gt; D，new：D -&gt; A -&gt; B -&gt; C</li>
+<li>遍历到D时，<code>lastPlacedIndex = D的oldIndex = 3</code></li>
+<li>然后遍历到A时，A的<code>oldIndex</code>为0，小于3，说明A在旧序列中肯定不是D的右边，所以A肯定产生了位移<pre><code class="highlight js"><span class="keyword">function</span> <span class="title function_">placeChild</span>(<span class="params"></span>
+<span class="params">  newFiber: Fiber,</span>
+<span class="params">  lastPlacedIndex: number,</span>
+<span class="params">  newIndex: number,</span>
+<span class="params"></span>): number &#123;
+  newFiber.<span class="property">index</span> = newIndex;
+  <span class="keyword">if</span> (!shouldTrackSideEffects) &#123;
+    newFiber.<span class="property">flags</span> |= <span class="title class_">Forked</span>;
+    <span class="keyword">return</span> lastPlacedIndex;
+  &#125;
+  <span class="keyword">const</span> current = newFiber.<span class="property">alternate</span>;
+  <span class="keyword">if</span> (current !== <span class="literal">null</span>) &#123;
+    <span class="keyword">const</span> oldIndex = current.<span class="property">index</span>;
+    <span class="keyword">if</span> (oldIndex &lt; lastPlacedIndex) &#123;
+      <span class="comment">// 小于lastPlacedIndex 产生了位移</span>
+      newFiber.<span class="property">flags</span> |= <span class="title class_">Placement</span> | <span class="title class_">PlacementDEV</span>;
+      <span class="keyword">return</span> lastPlacedIndex;
+    &#125; <span class="keyword">else</span> &#123;
+      <span class="comment">// 没有位移，返回当前的oldIndex</span>
+      <span class="keyword">return</span> oldIndex;
+    &#125;
+  &#125; <span class="keyword">else</span> &#123;
+    newFiber.<span class="property">flags</span> |= <span class="title class_">Placement</span> | <span class="title class_">PlacementDEV</span>;
+    <span class="keyword">return</span> lastPlacedIndex;
+  &#125;
+&#125;</code></pre></li>
+</ul>
+</li>
+</ul>
+<h2 id="总结"><a href="#总结" class="headerlink" title="总结"></a>总结</h2><ul>
+<li>针对单节点的diff，会遍历oldFiber链，如果有匹配的fiber，就以匹配的生成新fiber，如果没有就新建一个fiber，然后删除不匹配的fiber</li>
+<li>针对多节点diff<ul>
+<li>首先是从头向尾遍历，针对复用的fiber进行更新，如果无法复用就中断遍历</li>
+<li>然后判断新旧节点的遍历情况，来判断是否新增或者删除</li>
+<li>如果都没有遍历完，就创建一个map<code>Map&lt;old key, old Fiber&gt;</code>，然后遍历新节点，基于map来创建新fiber，然后根据<code>lastPlacedIndex</code>来判断是否产生了位移，遍历完最后删除剩余的oldFiber</li>
+</ul>
+</li>
+</ul>
+
+  </div>
+</article>
+
+    <div class="blog-post-comments">
+        <div id="disqus_thread">
+            <noscript>Please enable JavaScript to view the comments.</noscript>
+        </div>
+    </div>
+
+
+
+        
+          <div id="footer-post-container">
+  <div id="footer-post">
+
+    <div id="nav-footer" style="display: none">
+      <ul>
+        
+          <li><a href="/blogs/">Home</a></li>
+        
+          <li><a href="/blogs/archives/">Writing</a></li>
+        
+          <li><a href="/blogs/about/">About</a></li>
+        
+          <li><a href="/blogs/search/">Search</a></li>
+        
+      </ul>
+    </div>
+
+    
+    
+      <div id="toc-footer" style="display: none">
+        <ol class="toc"><li class="toc-item toc-level-2"><a class="toc-link" href="#%E5%89%8D%E8%A8%80"><span class="toc-number">1.</span> <span class="toc-text">前言</span></a></li><li class="toc-item toc-level-2"><a class="toc-link" href="#reconcileSingleElement"><span class="toc-number">2.</span> <span class="toc-text">reconcileSingleElement</span></a></li><li class="toc-item toc-level-2"><a class="toc-link" href="#reconcileChildrenArray"><span class="toc-number">3.</span> <span class="toc-text">reconcileChildrenArray</span></a></li><li class="toc-item toc-level-2"><a class="toc-link" href="#%E6%80%BB%E7%BB%93"><span class="toc-number">4.</span> <span class="toc-text">总结</span></a></li></ol>
+      </div>
+    
+
+    <div id="share-footer" style="display: none">
+      <ul>
+  <li><a class="icon" target="_blank" rel="noopener" href="http://www.facebook.com/sharer.php?u=https://songlh.top/blogs/2022/09/04/React%E6%BA%90%E7%A0%81%E5%88%86%E6%9E%90%E4%B9%8Bdiff%E6%A0%B8%E5%BF%83%E7%AE%97%E6%B3%95/"><i class="fab fa-facebook fa-lg" aria-hidden="true"></i></a></li>
+  <li><a class="icon" target="_blank" rel="noopener" href="https://twitter.com/share?url=https://songlh.top/blogs/2022/09/04/React%E6%BA%90%E7%A0%81%E5%88%86%E6%9E%90%E4%B9%8Bdiff%E6%A0%B8%E5%BF%83%E7%AE%97%E6%B3%95/&text=React源码分析之diff核心算法"><i class="fab fa-twitter fa-lg" aria-hidden="true"></i></a></li>
+  <li><a class="icon" target="_blank" rel="noopener" href="http://www.linkedin.com/shareArticle?url=https://songlh.top/blogs/2022/09/04/React%E6%BA%90%E7%A0%81%E5%88%86%E6%9E%90%E4%B9%8Bdiff%E6%A0%B8%E5%BF%83%E7%AE%97%E6%B3%95/&title=React源码分析之diff核心算法"><i class="fab fa-linkedin fa-lg" aria-hidden="true"></i></a></li>
+  <li><a class="icon" target="_blank" rel="noopener" href="https://pinterest.com/pin/create/bookmarklet/?url=https://songlh.top/blogs/2022/09/04/React%E6%BA%90%E7%A0%81%E5%88%86%E6%9E%90%E4%B9%8Bdiff%E6%A0%B8%E5%BF%83%E7%AE%97%E6%B3%95/&is_video=false&description=React源码分析之diff核心算法"><i class="fab fa-pinterest fa-lg" aria-hidden="true"></i></a></li>
+  <li><a class="icon" href="mailto:?subject=React源码分析之diff核心算法&body=Check out this article: https://songlh.top/blogs/2022/09/04/React%E6%BA%90%E7%A0%81%E5%88%86%E6%9E%90%E4%B9%8Bdiff%E6%A0%B8%E5%BF%83%E7%AE%97%E6%B3%95/"><i class="fa-solid fa-envelope fa-lg" aria-hidden="true"></i></a></li>
+  <li><a class="icon" target="_blank" rel="noopener" href="https://getpocket.com/save?url=https://songlh.top/blogs/2022/09/04/React%E6%BA%90%E7%A0%81%E5%88%86%E6%9E%90%E4%B9%8Bdiff%E6%A0%B8%E5%BF%83%E7%AE%97%E6%B3%95/&title=React源码分析之diff核心算法"><i class="fab fa-get-pocket fa-lg" aria-hidden="true"></i></a></li>
+  <li><a class="icon" target="_blank" rel="noopener" href="http://reddit.com/submit?url=https://songlh.top/blogs/2022/09/04/React%E6%BA%90%E7%A0%81%E5%88%86%E6%9E%90%E4%B9%8Bdiff%E6%A0%B8%E5%BF%83%E7%AE%97%E6%B3%95/&title=React源码分析之diff核心算法"><i class="fab fa-reddit fa-lg" aria-hidden="true"></i></a></li>
+  <li><a class="icon" target="_blank" rel="noopener" href="http://www.stumbleupon.com/submit?url=https://songlh.top/blogs/2022/09/04/React%E6%BA%90%E7%A0%81%E5%88%86%E6%9E%90%E4%B9%8Bdiff%E6%A0%B8%E5%BF%83%E7%AE%97%E6%B3%95/&title=React源码分析之diff核心算法"><i class="fab fa-stumbleupon fa-lg" aria-hidden="true"></i></a></li>
+  <li><a class="icon" target="_blank" rel="noopener" href="http://digg.com/submit?url=https://songlh.top/blogs/2022/09/04/React%E6%BA%90%E7%A0%81%E5%88%86%E6%9E%90%E4%B9%8Bdiff%E6%A0%B8%E5%BF%83%E7%AE%97%E6%B3%95/&title=React源码分析之diff核心算法"><i class="fab fa-digg fa-lg" aria-hidden="true"></i></a></li>
+  <li><a class="icon" target="_blank" rel="noopener" href="http://www.tumblr.com/share/link?url=https://songlh.top/blogs/2022/09/04/React%E6%BA%90%E7%A0%81%E5%88%86%E6%9E%90%E4%B9%8Bdiff%E6%A0%B8%E5%BF%83%E7%AE%97%E6%B3%95/&name=React源码分析之diff核心算法&description=React的diff核心算法，在beginWork阶段的reconcileChildFibers中进行处理，我在本篇分单节点和多节点两种情况进行分析"><i class="fab fa-tumblr fa-lg" aria-hidden="true"></i></a></li>
+  <li><a class="icon" target="_blank" rel="noopener" href="https://news.ycombinator.com/submitlink?u=https://songlh.top/blogs/2022/09/04/React%E6%BA%90%E7%A0%81%E5%88%86%E6%9E%90%E4%B9%8Bdiff%E6%A0%B8%E5%BF%83%E7%AE%97%E6%B3%95/&t=React源码分析之diff核心算法"><i class="fab fa-hacker-news fa-lg" aria-hidden="true"></i></a></li>
+</ul>
+
+    </div>
+
+    <div id="actions-footer">
+        <a id="menu" class="icon" href="#" onclick="$('#nav-footer').toggle();return false;"><i class="fa-solid fa-bars fa-lg" aria-hidden="true"></i> Menu</a>
+        
+          <a id="toc" class="icon" href="#" onclick="$('#toc-footer').toggle();return false;"><i class="fa-solid fa-list fa-lg" aria-hidden="true"></i> TOC</a>
+        
+        <a id="top" style="display:none" class="icon" href="#" onclick="$('html, body').animate({ scrollTop: 0 }, 'fast');"><i class="fa-solid fa-chevron-up fa-lg" aria-hidden="true"></i> Top</a>
+    </div>
+
+  </div>
+</div>
+
+        
+        <footer id="footer">
+  <div class="footer-left">
+    Copyright &copy;
+    
+    
+    2019-2026
+    leo
+  </div>
+</footer>
+
+    </div>
+    <!-- styles -->
+
+
+
+  <link rel="preload" as="style" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" crossorigin="anonymous" onload="this.onload=null;this.rel='stylesheet'"/>
+
+
+    <!-- jquery -->
+
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jquery/3.6.0/jquery.min.js" crossorigin="anonymous"></script>
+
+
+
+
+<!-- clipboard -->
+
+  
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/clipboard.js/2.0.7/clipboard.min.js" crossorigin="anonymous"></script>
+  
+  <script type="text/javascript">
+  $(function() {
+    // copy-btn HTML
+    var btn = "<span class=\"btn-copy tooltipped tooltipped-sw\" aria-label=\"Copy to clipboard!\">";
+    btn += '<i class="fa-regular fa-clone"></i>';
+    btn += '</span>';
+    // mount it!
+    $(".highlight table").before(btn);
+    var clip = new ClipboardJS('.btn-copy', {
+      text: function(trigger) {
+        return Array.from(trigger.nextElementSibling.querySelectorAll('.code')).reduce((str,it)=>str+it.innerText+'\n','')
+      }
+    });
+    clip.on('success', function(e) {
+      e.trigger.setAttribute('aria-label', "Copied!");
+      e.clearSelection();
+    })
+  })
+  </script>
+
+
+<script src="/blogs/js/main.js"></script>
+
+<!-- search -->
+
+<!-- Baidu Analytics -->
+
+<!-- Cloudflare Analytics -->
+
+<!-- Disqus Comments -->
+
+    <script type="text/javascript">
+        var disqus_shortname = 'LHS';
+
+        (function(){
+            var dsq = document.createElement('script');
+            dsq.type = 'text/javascript';
+            dsq.async = true;
+            dsq.src = '//' + disqus_shortname + '.disqus.com/embed.js';
+            (document.getElementsByTagName('head')[0] || document.getElementsByTagName('body')[0]).appendChild(dsq);
+        }());
+    </script>
+
+<!-- utterances Comments -->
+
+</body>
+</html>
