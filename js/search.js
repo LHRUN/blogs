@@ -66,6 +66,8 @@ var searchFunc = function(path, searchId, contentId) {
       if (!$input) { return; }
       var $resultContent = document.getElementById(contentId);
 
+      if ($input.dataset.searchReady) return;
+      $input.dataset.searchReady = "true";
       $input.addEventListener("input", function(){
         var resultList = [];
         var keywords = getAllCombinations(this.value.trim().toLowerCase().split(" "))
@@ -153,6 +155,8 @@ var searchFunc = function(path, searchId, contentId) {
           $resultContent.innerHTML = result;
         }
       });
+      // The user may have finished typing while the search index was loading.
+      if ($input.value.trim()) $input.dispatchEvent(new Event("input"));
     }
   });
 };
