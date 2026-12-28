@@ -2,6 +2,15 @@
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
   
   <url>
+    <loc>https://songlh.top/blogs/tag/index.html</loc>
+    
+    <lastmod>2026-12-28</lastmod>
+    
+    <changefreq>monthly</changefreq>
+    <priority>0.6</priority>
+  </url>
+  
+  <url>
     <loc>https://songlh.top/blogs/2023/05/24/%E3%80%90%E7%BF%BB%E3%80%91Mastering-TypeScript-A-Guide-to-Choosing-Between-%E2%80%98type%E2%80%99-and-%E2%80%98interface%E2%80%99/</loc>
     
     <lastmod>2026-12-28</lastmod>
@@ -434,7 +443,7 @@
   </url>
   
   <url>
-    <loc>https://songlh.top/blogs/2023/07/01/%E3%80%90%E7%BF%BB%E3%80%91How-to-Use-ChatGPT-to-Learn-a-Language-And-Practice-It/</loc>
+    <loc>https://songlh.top/blogs/2023/05/01/%E3%80%90%E7%BF%BB%E3%80%91Flat%20node_modules%20is%20not%20the%20only%20way/</loc>
     
     <lastmod>2023-07-22</lastmod>
     
@@ -443,7 +452,7 @@
   </url>
   
   <url>
-    <loc>https://songlh.top/blogs/2023/05/01/%E3%80%90%E7%BF%BB%E3%80%91Flat%20node_modules%20is%20not%20the%20only%20way/</loc>
+    <loc>https://songlh.top/blogs/2023/07/01/%E3%80%90%E7%BF%BB%E3%80%91How-to-Use-ChatGPT-to-Learn-a-Language-And-Practice-It/</loc>
     
     <lastmod>2023-07-22</lastmod>
     
@@ -518,15 +527,6 @@
     <loc>https://songlh.top/blogs/2023/05/05/%E3%80%90%E7%BF%BB%E3%80%91How%20peers%20are%20resolved/</loc>
     
     <lastmod>2023-06-17</lastmod>
-    
-    <changefreq>monthly</changefreq>
-    <priority>0.6</priority>
-  </url>
-  
-  <url>
-    <loc>https://songlh.top/blogs/tag/index.html</loc>
-    
-    <lastmod>2022-09-12</lastmod>
     
     <changefreq>monthly</changefreq>
     <priority>0.6</priority>
